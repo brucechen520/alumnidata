@@ -39,7 +39,9 @@
                     <div class="conttt">{{ shell.name }} 您好
                       歡迎再次光臨逢甲電機系系友會。
                       <hr>
-                      <div class="nomo"><router-view :shell="shell"></router-view></div>
+                      <!-- 封鎖／未審核會員（issue 019）：只掛載資料填寫頁，其餘路由（含首頁）只顯示審核中訊息，不掛載元件也不發資料請求 -->
+                      <div v-if="restricted && !restrictedRouteOpen" class="nomo"><p>管理員審核身分中</p></div>
+                      <div v-else class="nomo"><router-view :shell="shell"></router-view></div>
                     </div>
                   </div>
                 </div>
@@ -61,6 +63,8 @@ import { errorText } from './util';
 
 const sep = { separator: true };
 const HOVER_CLOSE_DELAY_MS = 180;
+// 受限會員可掛載的頁面（issue 019）；首頁改由 App 直接顯示審核中訊息
+const RESTRICTED_OPEN_PATHS = ['/basic', '/advanced', '/experience'];
 
 export default {
   data() {
@@ -76,8 +80,28 @@ export default {
     };
   },
   computed: {
+    // 封鎖會員（-1）與未審核會員（0）使用相同受限畫面；停權（-2）由 API 401 導回登入頁
+    restricted() {
+      const c = this.shell && this.shell.confirm;
+      return c === -1 || c === 0;
+    },
+    restrictedRouteOpen() {
+      return RESTRICTED_OPEN_PATHS.includes(this.$route.path);
+    },
     menu() {
       const s = this.shell;
+      const dataEntry = [
+        { label: '§ 基本資料修改', title: '基本資料修改', to: '/basic' },
+        { label: '§ 進階資料修改', title: '進階資料修改', to: '/advanced' },
+        { label: '§ 經驗資料修改', title: '經驗資料修改', to: '/experience' }
+      ];
+      if (this.restricted) {
+        return [
+          { label: '§ 首頁', title: '首頁', to: '/' }, sep,
+          { label: '§ 系友資料填寫', children: dataEntry }, sep,
+          { label: '§ 登出', title: '登出', href: '/ee/logout.php' }
+        ];
+      }
       const affairs = [
         { label: '§ 系友會規章', title: '系友會規章', open: '/ee/File/Articles of Association 20090620.pdf' },
         { label: '§ 現任理監事', title: '現任理監事', open: '/ee/File/DirectorsandSupervisors.pdf' },
@@ -102,9 +126,7 @@ export default {
         { label: '§ 會務專區', children: s.approved ? affairs : null }, sep,
         {
           label: '§ 系友資料', children: [
-            { label: '§ 基本資料修改', title: '基本資料修改', to: '/basic' },
-            { label: '§ 進階資料修改', title: '進階資料修改', to: '/advanced' },
-            { label: '§ 經驗資料修改', title: '經驗資料修改', to: '/experience' },
+            ...dataEntry,
             { label: '§ 系友資料查詢', title: '系友資料查詢', to: '/directory' },
             { label: '§ 數據統計', title: '數據統計', to: '/statistics' }
           ]
